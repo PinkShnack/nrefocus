@@ -56,19 +56,20 @@ def main():
         for repeat in range(TIMING_REPEATS + 1):
             start = time.perf_counter()
             if backend == "cupy":
-                distances, focused = nrefocus.autofocus_stack_cupy(
+                distances, focused = nrefocus.autofocus_stack(
                     fieldstack, nm=1.333, res=RES, ival=INTERVAL, roi=ROI,
-                    metric="average gradient", minimizer=minimizer,
-                    minimizer_kwargs=options, padding=False, num_streams=1,
-                    copy=True)
+                    backend=backend, metric="average gradient",
+                    minimizer=minimizer, minimizer_kwargs=options,
+                    padding=False, num_streams=1)
                 cp.cuda.get_current_stream().synchronize()
                 distances = cp.asarray(distances).get()
                 focused = focused.get()
             else:
                 distances, focused = nrefocus.autofocus_stack(
                     fieldstack, nm=1.333, res=RES, ival=INTERVAL, roi=ROI,
-                    metric="average gradient", minimizer=minimizer,
-                    minimizer_kwargs=options, padding=False)
+                    backend=backend, metric="average gradient",
+                    minimizer=minimizer, minimizer_kwargs=options,
+                    padding=False)
             elapsed = time.perf_counter() - start
             if repeat:
                 timings.append(elapsed)

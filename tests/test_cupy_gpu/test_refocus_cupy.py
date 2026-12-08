@@ -73,8 +73,8 @@ def test_autofocus_cupy_stack_per_frame(set_ndarray_backend_to_cupy):
     stack = np.stack([plane * np.exp(1j * phase)
                       for phase in (0.0, 0.2, 0.4)])
 
-    distances_cupy, focused_cupy = nrefocus.autofocus_stack_cupy(
-        stack, nm=1.333, res=8.25, ival=(-4, 4),
+    distances_cupy, focused_cupy = nrefocus.autofocus_stack(
+        stack, nm=1.333, res=8.25, ival=(-4, 4), backend="cupy",
         metric="average gradient", minimizer="legacy_cupy", padding=False,
         roi=(1, 1, 15, 11), num_streams=2)
 
@@ -92,7 +92,7 @@ def test_autofocus_cupy_stack_per_frame(set_ndarray_backend_to_cupy):
     nrefocus.set_ndarray_backend("numpy")
     # Compare against the regular CPU multiprocessing implementation.
     distances2, focused2 = nrefocus.autofocus_stack(
-        stack, nm=1.333, res=8.25, ival=(-4, 4),
+        stack, nm=1.333, res=8.25, ival=(-4, 4), backend="numpy",
         metric="average gradient", minimizer="legacy", padding=False,
         roi=(1, 1, 15, 11), num_cpus=1)
 
@@ -112,12 +112,12 @@ def test_autofocus_stack_cupy_accepts_fourier_input(
              1j * rng.normal(size=(2, 16, 12)))
     fourier_stack = np.fft.fftshift(
         np.fft.fft2(stack, axes=(-2, -1)), axes=(-2, -1))
-    kwargs = dict(nm=1.333, res=8.25, ival=(-4, 4),
+    kwargs = dict(nm=1.333, res=8.25, ival=(-4, 4), backend="cupy",
                   minimizer="legacy_cupy", padding=False, num_streams=1)
 
-    spatial_distances, spatial_focused = nrefocus.autofocus_stack_cupy(
+    spatial_distances, spatial_focused = nrefocus.autofocus_stack(
         stack, **kwargs)
-    fourier_distances, fourier_focused = nrefocus.autofocus_stack_cupy(
+    fourier_distances, fourier_focused = nrefocus.autofocus_stack(
         fourier_stack, input_domain="fourier", **kwargs)
 
     assert np.allclose(

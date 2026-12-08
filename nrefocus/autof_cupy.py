@@ -1,15 +1,19 @@
-"""CuPy-specific autofocus helpers with controllable CUDA stream use."""
+"""CuPy-specific autofocus helpers with controllable CUDA stream use.
+
+.. versionadded:: 0.8.1
+"""
+
 from concurrent.futures import ThreadPoolExecutor
 
 from ._ndarray_backend import xp
 from . import iface
 
 
-def autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
-                         metric="average gradient", minimizer="legacy_cupy",
-                         minimizer_kwargs=None, padding=True,
-                         num_streams=1, copy=True,
-                         input_domain="spatial"):
+def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
+                          metric="average gradient", minimizer="legacy_cupy",
+                          minimizer_kwargs=None, padding=True, same_dist=False,
+                          num_streams=1, copy=True,
+                          input_domain="spatial"):
     """Autofocus each 2D frame in a stack using CuPy CUDA streams.
 
     Each frame gets an independent focus search. Up to ``num_streams`` frame
@@ -69,7 +73,7 @@ def autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
     if not xp.is_cupy():
         raise RuntimeError(
             "Set the ndarray backend to 'cupy' before calling "
-            "autofocus_stack_cupy().")
+            "_autofocus_stack_cupy().")
     if len(fieldstack.shape) != 3:
         raise ValueError("`fieldstack` must have shape (n, y, x).")
     if num_streams < 1:

@@ -103,8 +103,10 @@ def test_bm_autofocus_stack(benchmark, method, autofocus_stack_data):
     except Exception as exc:
         pytest.skip("CuPy could not initialize CUDA: {}".format(exc))
 
-    nrefocus.set_ndarray_backend("cupy")
+    backend = "cupy"
+    nrefocus.set_ndarray_backend(backend)
     gpu_common = dict(common)
+    gpu_common["backend"] = backend
     if method == "autofocus_stack_gpu_lmfit":
         gpu_common["minimizer"] = "lmfit"
         gpu_common["minimizer_kwargs"] = {}
@@ -119,7 +121,7 @@ def test_bm_autofocus_stack(benchmark, method, autofocus_stack_data):
     upload_seconds = time.perf_counter() - upload_start
 
     # Preflight and warm up CuPy/cuFFT outside measured rounds.
-    gpu_distances, gpu_fields = nrefocus.autofocus_stack_cupy(
+    gpu_distances, gpu_fields = nrefocus.autofocus_stack(
         gpu_stack, **gpu_common, num_streams=_NUM_STREAMS, copy=False)
     cp.cuda.get_current_stream().synchronize()
     assert len(gpu_distances) == _NFRAMES
@@ -132,7 +134,7 @@ def test_bm_autofocus_stack(benchmark, method, autofocus_stack_data):
 
     def run_gpu_stack():
         start = time.perf_counter()
-        distances, focused = nrefocus.autofocus_stack_cupy(
+        distances, focused = nrefocus.autofocus_stack(
             gpu_stack, **gpu_common, num_streams=_NUM_STREAMS, copy=False)
         # Include completion of output stacking in GPU processing time.
         cp.cuda.get_current_stream().synchronize()
