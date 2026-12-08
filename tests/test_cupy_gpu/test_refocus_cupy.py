@@ -128,6 +128,52 @@ def test_autofocus_stack_cupy_accepts_fourier_input(
 
 
 @skip_if_missing("cupy")
+def test_autofocus_stack_cupy_same_dist(set_ndarray_backend_to_cupy):
+    """same_dist refocuses the whole stack with the average distance."""
+    rng = np.random.default_rng(7)
+    plane = rng.normal(size=(16, 12)) + 1j * rng.normal(size=(16, 12))
+    stack = np.stack([plane * np.exp(1j * phase)
+                      for phase in (0.0, 0.2, 0.4)])
+    kwargs = dict(nm=1.333, res=8.25, ival=(-4, 4), backend="cupy",
+                  minimizer="legacy_cupy", padding=False, num_streams=2)
+
+    distances, _ = nrefocus.autofocus_stack(stack, same_dist=False, **kwargs)
+    davg, focused = nrefocus.autofocus_stack(stack, same_dist=True, **kwargs)
+
+    assert davg.ndim == 0
+    assert np.allclose(float(davg.get()),
+                       np.mean([float(d.get()) for d in distances]))
+    for frame in range(stack.shape[0]):
+        reference = nrefocus.RefocusCupy(
+            field=stack[frame], wavelength=8.25, pixel_size=1,
+            medium_index=1.333, kernel="helmholtz", padding=False
+        ).propagate(davg).get()
+        assert np.allclose(focused.get()[frame], reference)
+
+    # Fourier input gives the same result
+    fourier_stack = np.fft.fftshift(
+        np.fft.fft2(stack, axes=(-2, -1)), axes=(-2, -1))
+    davg_f, focused_f = nrefocus.autofocus_stack(
+        fourier_stack, same_dist=True, input_domain="fourier", **kwargs)
+    assert np.allclose(float(davg_f.get()), float(davg.get()))
+    assert np.allclose(focused_f.get(), focused.get())
+
+    # "lmfit" returns Python floats per frame
+    davg_l, focused_l = nrefocus.autofocus_stack(
+        stack, same_dist=True, **{**kwargs, "minimizer": "lmfit"})
+    assert focused_l.shape == stack.shape
+    assert davg_l.ndim == 0
+
+    # Compare against the CPU implementation
+    nrefocus.set_ndarray_backend("numpy")
+    davg_cpu, focused_cpu = nrefocus.autofocus_stack(
+        stack, nm=1.333, res=8.25, ival=(-4, 4), backend="numpy",
+        minimizer="legacy", padding=False, same_dist=True, num_cpus=1)
+    assert np.allclose(davg_cpu, float(davg.get()))
+    assert np.allclose(focused_cpu, focused.get())
+
+
+@skip_if_missing("cupy")
 def test_legacy_cupy_minimizer_matches_legacy_minimizer(
         set_ndarray_backend_to_cupy):
     """The batched legacy CuPy minimizer matches the NumPy legacy result."""

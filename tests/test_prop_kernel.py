@@ -143,3 +143,17 @@ def test_prop_kernel_bad_distance_type():
     with pytest.raises(ValueError):
         # lists are not allowed
         _ = rf.get_kernel(distance=distance)
+
+
+def test_fourier_input_stack_keeps_frame_order():
+    """Fourier-domain stacks must only be shifted along the (y, x) axes."""
+    rng = np.random.default_rng(3)
+    stack = rng.normal(size=(3, 16, 12)) + 1j * rng.normal(size=(3, 16, 12))
+    fourier = np.fft.fftshift(np.fft.fft2(stack, axes=(-2, -1)),
+                              axes=(-2, -1))
+    kwargs = dict(wavelength=8.25, pixel_size=1, medium_index=1.333,
+                  distance=0, kernel="helmholtz", padding=False)
+    rf_f = nrefocus.RefocusNumpy(field=fourier, input_domain="fourier",
+                                 **kwargs)
+    rf_s = nrefocus.RefocusNumpy(field=stack, **kwargs)
+    assert np.allclose(rf_f.propagate(1.5), rf_s.propagate(1.5))

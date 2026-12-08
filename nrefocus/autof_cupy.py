@@ -35,10 +35,10 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
     metric : str
         Metric name supported by nrefocus.
     minimizer : str
-        ``"legacy_cupy"`` evaluates candidate distances in batches.
-        ``"lmfit_cupy"`` runs a one-parameter LM refinement on the GPU.
-        ``"legacy"`` retains the serial candidate loop.
-        ``"lmfit"`` runs lmfit on the CPU and evaluates each metric on the GPU.
+        - "lmfit" : lmfit-based minimizer
+        - "legacy" : only use for reproducing old results
+        - "lmfit_cupy" runs a one-parameter LM refinement on the GPU.
+        - "legacy_cupy" evaluates candidate distances in batches.
     minimizer_kwargs : dict, optional
         Keyword arguments passed to the selected minimizer.
         The batched ``"legacy_cupy"`` minimizer supports ``coarse_acc`` and
@@ -53,6 +53,10 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
         Maximum number of independent frame searches to submit concurrently.
         For small jobs, keep this at 1, as using more streams will increase
         overhead.
+    same_dist : bool
+        Refocus entire sinogram with one distance, calculated as the average
+        of the stack distances. The entire stack is propagated in one
+        batch, which needs GPU memory for the full stack.
     copy : bool
         Copy the input stack to device memory when it is already a CuPy array.
     input_domain : {"spatial", "fourier"}
@@ -63,7 +67,8 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
     Returns
     -------
     distances : list of float or cupy.ndarray
-        One optimal distance per input frame, in pixels. The ``"lmfit"``
+        One optimal distance per input frame, in pixels (a single value if
+        ``same_dist``). The ``"lmfit"``
         minimizer returns Python floats; the other minimizers return
         zero-dimensional CuPy arrays.
     focused_stack : cupy.ndarray
@@ -102,6 +107,8 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
                 padding=padding,
                 input_domain=input_domain,
             )
+            # All minimizers return the bare distance if no field is
+            # requested; with `same_dist` the per-frame fields are not needed.
             return rf.autofocus(
                 metric=metric,
                 minimizer=minimizer,
@@ -109,7 +116,7 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
                 roi=roi,
                 minimizer_kwargs=kwargs,
                 ret_grid=False,
-                ret_field=True,
+                ret_field=not same_dist,
             )
 
     with ThreadPoolExecutor(max_workers=len(streams)) as executor:
@@ -117,9 +124,25 @@ def _autofocus_stack_cupy(fieldstack, nm, res, ival, roi=None,
                                     range(gpu_stack.shape[0])))
 
     # Worker streams are non-blocking relative to the main thread's default
-    # stream; finish them before stacking their outputs on the default stream.
+    # stream; finish them before using their outputs on the default stream.
     for stream in streams:
         stream.synchronize()
+
+    if same_dist:
+        # Refocus the entire stack with the average distance in one batched
+        # propagation (the distances may be floats, e.g. for "lmfit").
+        davg = xp.mean(xp.stack([xp.asarray(d) for d in results]))
+        rf = iface.RefocusCupy(
+            field=gpu_stack,
+            wavelength=res,
+            pixel_size=1,
+            medium_index=nm,
+            distance=0,
+            kernel="helmholtz",
+            padding=padding,
+            input_domain=input_domain,
+        )
+        return davg, rf.propagate(davg)
 
     distances = [result[0] for result in results]
     focused_stack = xp.stack([result[1] for result in results], axis=0)

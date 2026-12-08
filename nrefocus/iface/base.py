@@ -88,7 +88,9 @@ class Refocus(ABC):
             # field is assumed to be in fftshifted convention (DC at centre).
             # ifftshift moves DC back to (0, 0) so fft_origin is in the same
             # unshifted layout that fftfreq-based kernels expect.
-            self.fft_origin = xp.fft.ifftshift(field)
+            # Only shift the Fourier axes, never the stack axis of (..., y, x)
+            axes = (-2, -1) if len(field.shape) >= 2 else None
+            self.fft_origin = xp.fft.ifftshift(field, axes=axes)
 
     @property
     def shape(self):

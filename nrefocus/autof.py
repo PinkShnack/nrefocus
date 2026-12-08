@@ -128,6 +128,8 @@ def autofocus_stack(fieldstack: xp.ndarray, nm, res, ival, roi=None,
         The ndarray backend to be used. The default is 'numpy' (CPU).
         For CPU-based calculation use `"numpy"`. For GPU-based calculation
         use `"cupy"`. See the docs for more information on backends.
+        For `backend="cupy"`, We recommend to set the `minimizer` to either
+        `"lmfit_cupy"` or `"legacy_cupy"`.
 
         .. versionadded:: 0.8.1
     metric: str
@@ -135,6 +137,8 @@ def autofocus_stack(fieldstack: xp.ndarray, nm, res, ival, roi=None,
     minimizer: str
         - "lmfit" : lmfit-based minimizer
         - "legacy" : only use for reproducing old results
+        - "lmfit_cupy" runs a one-parameter LM refinement on the GPU.
+        - "legacy_cupy" evaluates candidate distances in batches.
     minimizer_kwargs: dict
         Optional keyword arguments to the `minimizer` function
     padding: bool
@@ -161,7 +165,9 @@ def autofocus_stack(fieldstack: xp.ndarray, nm, res, ival, roi=None,
     Returns
     -------
     dopt: float or list of float
-        The focusing distance(s) (only one value if `same_dist`)
+        The focusing distance(s) (only one value if `same_dist`).
+        With `backend='cupy'`, these are zero-dimensional CuPy arrays
+        (or floats for `minimizer='lmfit'`).
     field_stack: xp.ndarray
         The refocused field stack
     """
@@ -219,7 +225,8 @@ def _autofocus_stack_numpy(
         .. versionchanged:: 0.1.4
            improved padding value and padding location
     same_dist: bool
-        Refocus entire sinogram with one distance.
+        Refocus entire sinogram with one distance, calculated as the average
+        of the stack distances.
     num_cpus: int
         Number of CPUs to use
     copy: bool
