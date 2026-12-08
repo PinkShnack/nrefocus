@@ -104,11 +104,11 @@ def autofocus(field, nm, res, ival, roi=None,
     return data
 
 
-def autofocus_stack(
-        fieldstack: xp.ndarray, nm, res, ival, roi=None, backend: str = "numpy",
-        metric="average gradient", minimizer="lmfit",
-        minimizer_kwargs=None, padding=True, same_dist=False,
-        num_cpus=_cpu_count, num_streams=1, copy=True, input_domain="spatial"):
+def autofocus_stack(fieldstack: xp.ndarray, nm, res, ival, roi=None,
+                    backend: str = "numpy", metric="average gradient",
+                    minimizer="lmfit", minimizer_kwargs=None, padding=True,
+                    same_dist=False, num_cpus=_cpu_count, num_streams=1,
+                    copy=True, input_domain="spatial"):
     """Numerical autofocusing of a stack using the Helmholtz equation.
 
     Parameters
