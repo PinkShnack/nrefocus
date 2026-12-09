@@ -37,6 +37,7 @@ def test_refocus_cupy_stack_matches_per_slice(set_ndarray_backend_to_cupy):
     pixel_size = 1e-6
     dist = 2.13 * pixel_size
 
+    # 3D input
     rf_stack = nrefocus.RefocusCupy(
         field=stack,
         wavelength=8.25 * pixel_size,
@@ -48,6 +49,7 @@ def test_refocus_cupy_stack_matches_per_slice(set_ndarray_backend_to_cupy):
     )
     out_stack = rf_stack.propagate(distance=dist).get()
 
+    # Compare to loop of 2D inputs
     out_expected = np.empty_like(stack)
     for i in range(stack.shape[0]):
         rf = nrefocus.RefocusCupy(
@@ -67,7 +69,7 @@ def test_refocus_cupy_stack_matches_per_slice(set_ndarray_backend_to_cupy):
 
 @skip_if_missing("cupy")
 def test_autofocus_cupy_stack_per_frame(set_ndarray_backend_to_cupy):
-    """Autofocus each 2D frame on GPU without multiprocessing."""
+    """Autofocus a stack of 2D frames on GPU."""
     rng = np.random.default_rng(0)
     plane = rng.normal(size=(16, 12)) + 1j * rng.normal(size=(16, 12))
     stack = np.stack([plane * np.exp(1j * phase)

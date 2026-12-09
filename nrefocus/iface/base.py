@@ -215,6 +215,14 @@ class Refocus(ABC):
             via `minimizer_kwargs` (depends on minimizer)
 
         """
+        # inform the user if the data is the wrong shape
+        if self.fft_origin.ndim > 2:
+            raise ValueError(
+                f"This autofocus method does not work with field stacks of "
+                f"greater than 2D. Got {self.fft_origin.ndim}D field with "
+                f"shape {self.fft_origin.shape}. If you want to autofocus a "
+                f"stack of fields, use the `nrefocus.autofocus_stack` "
+                f"function.")
         if minimizer_kwargs is None:
             minimizer_kwargs = {}
 
